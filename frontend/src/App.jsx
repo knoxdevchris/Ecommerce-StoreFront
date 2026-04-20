@@ -1,54 +1,57 @@
 import React from 'react'
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom'
-import { AuthProvider, useAuth } from './contexts/AuthContext'
-import Navbar from './components/Navbar'
+import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { AuthProvider } from './contexts/AuthContext'
+import ErrorBoundary from './components/common/ErrorBoundary'
+import Layout from './components/layout/Layout'
+import ProtectedRoute from './components/routing/ProtectedRoute'
+import GuestRoute from './components/routing/GuestRoute'
 import Home from './pages/Home'
 import Login from './pages/Login'
 import Register from './pages/Register'
 import Products from './pages/Products'
 import Cart from './pages/Cart'
+import NotFound from './pages/NotFound'
+import { ROUTES } from './constants/routes'
 import './App.css'
 
-// Protected Route Component
-const ProtectedRoute = ({ children }) => {
-  const { isAuthenticated } = useAuth()
-  return isAuthenticated ? children : <Navigate to="/login" />
-}
-
-function AppContent() {
-  const { isAuthenticated } = useAuth()
-
-  return (
-    <Router>
-      <div className="App">
-        <Navbar />
-        <main className="container mt-4">
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/login" element={isAuthenticated ? <Navigate to="/" /> : <Login />} />
-            <Route path="/register" element={isAuthenticated ? <Navigate to="/" /> : <Register />} />
-            <Route path="/products" element={<Products />} />
-            <Route 
-              path="/cart" 
+const App = () => (
+  <ErrorBoundary>
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route element={<Layout />}>
+            <Route path={ROUTES.HOME} element={<Home />} />
+            <Route path={ROUTES.PRODUCTS} element={<Products />} />
+            <Route
+              path={ROUTES.LOGIN}
+              element={
+                <GuestRoute>
+                  <Login />
+                </GuestRoute>
+              }
+            />
+            <Route
+              path={ROUTES.REGISTER}
+              element={
+                <GuestRoute>
+                  <Register />
+                </GuestRoute>
+              }
+            />
+            <Route
+              path={ROUTES.CART}
               element={
                 <ProtectedRoute>
                   <Cart />
                 </ProtectedRoute>
-              } 
+              }
             />
-          </Routes>
-        </main>
-      </div>
-    </Router>
-  )
-}
-
-function App() {
-  return (
-    <AuthProvider>
-      <AppContent />
+            <Route path="*" element={<NotFound />} />
+          </Route>
+        </Routes>
+      </BrowserRouter>
     </AuthProvider>
-  )
-}
+  </ErrorBoundary>
+)
 
 export default App

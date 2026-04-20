@@ -1,23 +1,22 @@
 {
-    "java.compile.nullAnalysis.mode": "automatic",
-    "java.configuration.updateBuildConfiguration": "automatic", 
-
-
-    
-        "editor.inlineSuggest.enabled": false,
-        "editor.suggest.showInlineDetails": false,
-        "editor.quickSuggestions": {
-            "other": false,
-            "comments": false,
-            "strings": false
-        },
-        "editor.acceptSuggestionOnCommitCharacter": false,
-        "editor.acceptSuggestionOnEnter": "off",
-        "editor.suggestOnTriggerCharacters": false,
-        "editor.tabCompletion": "off",
-        "editor.wordBasedSuggestions": "off",
-        "editor.parameterHints.enabled": false
-    
-    
+  "java.compile.nullAnalysis.mode": "automatic",
+  "java.configuration.updateBuildConfiguration": "automatic",
+  "editor.formatOnSave": true,
+  "editor.codeActionsOnSave": {
+    "source.fixAll": "explicit"
+  },
+  "[java]": {
+    "editor.tabSize": 4
+  },
+  "[javascript]": {
+    "editor.tabSize": 2
+  },
+  "[javascriptreact]": {
+    "editor.tabSize": 2
+  },
+  "files.exclude": {
+    "**/target": true,
+    "**/node_modules": true,
+    "**/dist": true
+  }
 }
-    

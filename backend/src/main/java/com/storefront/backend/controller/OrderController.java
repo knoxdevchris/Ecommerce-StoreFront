@@ -17,7 +17,6 @@ import java.math.BigDecimal;
 
 @RestController
 @RequestMapping("/api/orders")
-@CrossOrigin(origins = "*")
 public class OrderController {
 
     @Autowired

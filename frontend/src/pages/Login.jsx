@@ -2,23 +2,18 @@ import React, { useState } from 'react'
 import { Container, Row, Col, Card, Form, Button, Alert } from 'react-bootstrap'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
+import { ROUTES } from '../constants/routes'
 
 const Login = () => {
-  const [formData, setFormData] = useState({
-    email: '',
-    password: ''
-  })
+  const [formData, setFormData] = useState({ email: '', password: '' })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  
+
   const { login } = useAuth()
   const navigate = useNavigate()
 
   const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value
-    })
+    setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }))
   }
 
   const handleSubmit = async (e) => {
@@ -27,13 +22,12 @@ const Login = () => {
     setError('')
 
     const result = await login(formData.email, formData.password)
-    
+
     if (result.success) {
-      navigate('/')
+      navigate(ROUTES.HOME)
     } else {
       setError(result.error)
     }
-    
     setLoading(false)
   }
 
@@ -47,7 +41,7 @@ const Login = () => {
             </Card.Header>
             <Card.Body>
               {error && <Alert variant="danger">{error}</Alert>}
-              
+
               <Form onSubmit={handleSubmit}>
                 <Form.Group className="mb-3">
                   <Form.Label>Email</Form.Label>
@@ -73,9 +67,9 @@ const Login = () => {
                   />
                 </Form.Group>
 
-                <Button 
-                  variant="primary" 
-                  type="submit" 
+                <Button
+                  variant="primary"
+                  type="submit"
                   className="w-100 mb-3"
                   disabled={loading}
                 >
@@ -85,8 +79,8 @@ const Login = () => {
 
               <div className="text-center">
                 <p>
-                  Don't have an account?{' '}
-                  <Link to="/register">Register here</Link>
+                  Don&apos;t have an account?{' '}
+                  <Link to={ROUTES.REGISTER}>Register here</Link>
                 </p>
               </div>
             </Card.Body>

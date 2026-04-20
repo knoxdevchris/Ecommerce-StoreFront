@@ -1,126 +1,148 @@
-# Ecommerce Storefront
+# StoreFront
 
-A full-stack Ecommerce Storefront application designed for modern online shopping experiences. This project leverages a powerful combination of frontend and backend technologies to deliver a fast, responsive, and feature-rich platform.
+Full-stack e-commerce application with a Spring Boot REST API and a React + Vite SPA.
 
----
+## Architecture at a glance
 
-## Table of Contents
-
-- [Overview](#overview)
-- [Features](#features)
-- [Screenshots](#screenshots)
-- [Tech Stack](#tech-stack)
-  - [Frontend](#frontend)
-  - [Backend](#backend)
-- [Getting Started](#getting-started)
-- [Folder Structure](#folder-structure)
-- [Contributing](#contributing)
-- [License](#license)
-
----
-
-## Overview
-
-This Ecommerce Storefront provides users with a seamless shopping experience, showcasing products, managing carts, and processing orders. The application is built to be scalable, maintainable, and easy to extend.
-
----
-
-## Features
-
-- User authentication and authorization
-- Product catalog with categories
-- Shopping cart functionality
-- Order management system
-- Responsive web design
-- RESTful API backend
-- JWT-based security
-
----
-
-## Demo's
-
-### Home Page
-![StoreFront Home Page](Images/StoreFrontHomePage.png)
-
-### Login Page
-![StoreFront Login Page](Images/StoreFrontLoginPage.png)
-
-### Registration Page
-![StoreFront Registration Page](Images/StoreFrontRegisterPage.png)
-
-### Demo Video
-![Video Description](path/to/video.mp4)
-
----
-
-## Tech Stack
-
-### Frontend
-
-- **React** — Component-based UI library
-- **Vite** — Fast development build tool
-- **JavaScript (ES6)** — Modern JavaScript features
-- **Bootstrap** — Responsive and mobile-first UI framework
-- **Fetch API** — Native browser API for HTTP requests
-
-### Backend
-
-- **Spring Boot** — Robust backend framework for RESTful APIs
-- **Spring Data JPA** — ORM layer for database operations
-- **Hibernate** — Advanced ORM for relational mapping
-- **H2 Database** — In-memory database for development and testing
-
----
-
-## Getting Started
-
-### Prerequisites
-
-- Node.js & npm (for frontend)
-- Java 17+ (for backend)
-- H2 database for development and testing
-
-### Setup
-
-**Frontend:**
-
-```bash
-cd frontend
-npm install
-npm run dev
+```
+                ┌──────────────────────┐        HTTP (JSON, JWT)        ┌──────────────────────┐
+                │  React + Vite SPA    │ ─────────────────────────────► │  Spring Boot 3.2 API │
+                │  (bootstrap, RR v6)  │ ◄───────────────────────────── │  (Spring Security,   │
+                └──────────┬───────────┘                                │   Data JPA, JWT)     │
+                           │                                            └──────────┬───────────┘
+                           │                                                       │
+                      localStorage                                                 ▼
+                      (JWT + user)                                         ┌──────────────┐
+                                                                           │  H2 (dev) /  │
+                                                                           │  MySQL (prod)│
+                                                                           └──────────────┘
 ```
 
-**Backend:**
-
-1. The application uses H2 in-memory database by default
-2. Run the Spring Boot application:
-
-```bash
-cd backend
-./mvnw spring-boot:run
-```
-
-3. Access H2 console at: http://localhost:8080/h2-console
-
----
-
-## Folder Structure
+## Repository layout
 
 ```
 Ecommerce-StoreFront/
-  frontend/        # React + Vite application
-  backend/         # Spring Boot REST API
-  README.md
+├── .github/workflows/       # CI (backend build/test, frontend lint/build)
+├── .vscode/                 # Workspace editor settings + recommended extensions
+├── backend/                 # Spring Boot REST API (Java 21)
+│   ├── src/main/java/com/storefront/backend/
+│   │   ├── config/          # Security, CORS, JWT filter, OpenAPI
+│   │   ├── controller/      # REST endpoints (auth, products, cart, orders, ...)
+│   │   ├── dto/             # Request/response DTOs (auth, user, common)
+│   │   ├── entity/          # JPA entities
+│   │   ├── exception/       # GlobalExceptionHandler + domain exceptions
+│   │   ├── repository/      # Spring Data JPA repositories
+│   │   ├── service/ + impl/ # Service interfaces and implementations
+│   │   └── util/            # JwtUtil
+│   ├── src/main/resources/  # application.properties + profile overrides
+│   ├── Dockerfile
+│   └── pom.xml
+├── frontend/                # React 18 + Vite 4 SPA
+│   ├── src/
+│   │   ├── components/      # common/ (ErrorBoundary, spinners), layout/, routing/
+│   │   ├── config/          # env.js
+│   │   ├── constants/       # ROUTES, STORAGE_KEYS
+│   │   ├── contexts/        # AuthContext
+│   │   ├── hooks/           # useAsync, ...
+│   │   ├── pages/           # Route components
+│   │   ├── services/        # apiClient + per-resource services
+│   │   └── utils/           # formatters
+│   ├── Dockerfile           # Multi-stage nginx build
+│   └── package.json
+├── Images/                  # README screenshots
+├── docker-compose.yml       # End-to-end local stack
+├── .env.example             # Shared environment variables
+├── .editorconfig
+├── .gitignore
+├── CONTRIBUTING.md
+├── LICENSE
+└── README.md
 ```
 
----
+## Getting started
+
+### Prerequisites
+
+- **Java 21** (Temurin recommended)
+- **Node.js 18+** & **npm**
+- *(optional)* **Docker** & **docker compose** for the full stack
+
+### 1. Configure environment
+
+```bash
+cp .env.example .env
+# edit .env and set at least JWT_SECRET to something ≥ 32 chars
+```
+
+### 2. Backend
+
+```bash
+cd backend
+./mvnw spring-boot:run        # http://localhost:8080
+```
+
+Useful endpoints:
+
+- Health: http://localhost:8080/actuator/health
+- Swagger UI: http://localhost:8080/swagger-ui.html
+- H2 console: http://localhost:8080/h2-console (dev profile only)
+
+### 3. Frontend
+
+```bash
+cd frontend
+cp .env.example .env          # adjust VITE_API_BASE_URL if needed
+npm install
+npm run dev                   # http://localhost:5173
+```
+
+### 4. (Optional) Full stack via Docker
+
+```bash
+docker compose up --build
+```
+
+## Features
+
+- User registration, login, JWT authentication
+- Product catalog with category/brand filters and search
+- Cart management (add, remove, quantities)
+- Order lifecycle endpoints (pending → processing → shipped → delivered → cancelled)
+- Global exception handling with consistent `ErrorResponse` JSON
+- OpenAPI 3 spec + Swagger UI for interactive API docs
+- Spring Boot Actuator health/info endpoints
+
+## API surface (high level)
+
+| Area       | Endpoint prefix    | Notes                                 |
+| ---------- | ------------------ | ------------------------------------- |
+| Auth       | `/api/auth`        | `register`, `login`, `change-password`|
+| Products   | `/api/products`    | Public read, authenticated writes     |
+| Categories | `/api/categories`  |                                       |
+| Cart       | `/api/cart`        | Authenticated                         |
+| Orders     | `/api/orders`      | Authenticated                         |
+| Users      | `/api/users`       | Authenticated                         |
+
+See the Swagger UI for full request/response schemas.
+
+## Tech stack
+
+**Backend** · Java 21 · Spring Boot 3.2 · Spring Security · Spring Data JPA · Hibernate · H2 / MySQL · jjwt · springdoc-openapi · Actuator
+
+**Frontend** · React 18 · Vite 4 · React Router DOM 6 · Bootstrap 5 · React Bootstrap
+
+**Tooling** · Maven wrapper · ESLint · Prettier · EditorConfig · Docker (multi-stage for both apps) · GitHub Actions CI
+
+## Screenshots
+
+| Home                                                | Login                                                | Register                                                |
+| --------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------- |
+| ![Home](Images/StoreFrontHomePage.png)              | ![Login](Images/StoreFrontLoginPage.png)             | ![Register](Images/StoreFrontRegisterPage.png)          |
 
 ## Contributing
 
-Pull requests are welcome! For major changes, please open an issue first to discuss what you would like to change.
-
----
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-This project is open source and available under the [MIT License](LICENSE).
+[MIT](LICENSE)
