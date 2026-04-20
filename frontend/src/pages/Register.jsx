@@ -1,80 +1,70 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Container, Row, Col, Card, Form, Button, Alert } from 'react-bootstrap'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
+import { ROUTES } from '../constants/routes'
+
+const REDIRECT_SECONDS = 3
 
 const Register = () => {
   const [formData, setFormData] = useState({
     username: '',
     email: '',
     password: '',
-    confirmPassword: ''
+    confirmPassword: '',
   })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
-  const [countdown, setCountdown] = useState(3)
-  
+  const [countdown, setCountdown] = useState(REDIRECT_SECONDS)
+
   const { register } = useAuth()
   const navigate = useNavigate()
 
+  useEffect(() => {
+    if (!success) return
+    if (countdown <= 0) {
+      navigate(ROUTES.LOGIN)
+      return
+    }
+    const timer = setTimeout(() => setCountdown((c) => c - 1), 1000)
+    return () => clearTimeout(timer)
+  }, [success, countdown, navigate])
+
   const handleChange = (e) => {
     const { name, value } = e.target
-    console.log('handleChange called:', { name, value })
-    
-    setFormData(prevState => {
-      const newState = {
-        ...prevState,
-        [name]: value
-      }
-      console.log('New form state:', newState)
-      return newState
-    })
+    setFormData((prev) => ({ ...prev, [name]: value }))
+  }
+
+  const validate = () => {
+    if (formData.password !== formData.confirmPassword) {
+      return 'Passwords do not match'
+    }
+    if (formData.password.length < 6) {
+      return 'Password must be at least 6 characters long'
+    }
+    return null
   }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    setLoading(true)
     setError('')
     setSuccess(false)
 
-    // Validate passwords match
-    if (formData.password !== formData.confirmPassword) {
-      setError('Passwords do not match')
-      setLoading(false)
+    const validationError = validate()
+    if (validationError) {
+      setError(validationError)
       return
     }
 
-    // Validate password length
-    if (formData.password.length < 6) {
-      setError('Password must be at least 6 characters long')
-      setLoading(false)
-      return
-    }
-
+    setLoading(true)
     const result = await register(formData.username, formData.email, formData.password)
-    
-    // Debug logging
-    console.log('Form data being sent:', formData)
-    console.log('Registration result:', result)
-    
+
     if (result.success) {
       setSuccess(true)
-      setError('')
-      // Start countdown and redirect
-      let timeLeft = 3
-      const countdownInterval = setInterval(() => {
-        timeLeft -= 1
-        setCountdown(timeLeft)
-        if (timeLeft <= 0) {
-          clearInterval(countdownInterval)
-          navigate('/login')
-        }
-      }, 1000)
     } else {
       setError(result.error)
     }
-    
     setLoading(false)
   }
 
@@ -90,11 +80,11 @@ const Register = () => {
               {error && <Alert variant="danger">{error}</Alert>}
               {success && (
                 <Alert variant="success" className="text-center">
-                  <h5>🎉 Account Created Successfully!</h5>
+                  <h5>Account created successfully!</h5>
                   <p className="mb-0">Redirecting to login in {countdown} seconds...</p>
                 </Alert>
               )}
-              
+
               <Form onSubmit={handleSubmit}>
                 <Form.Group className="mb-3">
                   <Form.Label>Username</Form.Label>
@@ -151,9 +141,9 @@ const Register = () => {
                   />
                 </Form.Group>
 
-                <Button 
-                  variant="primary" 
-                  type="submit" 
+                <Button
+                  variant="primary"
+                  type="submit"
                   className="w-100 mb-3"
                   disabled={loading || success}
                 >
@@ -163,8 +153,7 @@ const Register = () => {
 
               <div className="text-center">
                 <p>
-                  Already have an account?{' '}
-                  <Link to="/login">Login here</Link>
+                  Already have an account? <Link to={ROUTES.LOGIN}>Login here</Link>
                 </p>
               </div>
             </Card.Body>

@@ -1,206 +1,76 @@
-# StoreFront React Frontend
+# StoreFront Frontend
 
-A modern, responsive ecommerce frontend built with React, Vite, and Bootstrap.
+A modern React + Vite single-page app that consumes the StoreFront Spring Boot API.
 
-## 🚀 Tech Stack
+## Stack
 
-- **React 18** - Component-based UI library
-- **Vite** - Fast development build tool
-- **React Router** - Client-side routing
-- **Bootstrap 5** - Responsive UI framework
-- **React Bootstrap** - Bootstrap components for React
-- **Fetch API** - Native browser API for HTTP requests
+- React 18, Vite 4, React Router DOM 6
+- Bootstrap 5 + React Bootstrap
+- ESLint + Prettier
+- Dockerfile + nginx for production
 
-## 📁 Project Structure
+## Getting Started
 
-```
-frontend/
-├── src/
-│   ├── components/     # Reusable UI components
-│   │   └── Navbar.jsx
-│   ├── contexts/       # React contexts
-│   │   └── AuthContext.jsx
-│   ├── pages/          # Page components
-│   │   ├── Home.jsx
-│   │   ├── Login.jsx
-│   │   ├── Register.jsx
-│   │   ├── Products.jsx
-│   │   └── Cart.jsx
-│   ├── App.jsx         # Main app component
-│   ├── App.css         # Custom styles
-│   └── main.jsx        # Entry point
-├── package.json         # Dependencies and scripts
-├── vite.config.js      # Vite configuration
-└── index.html          # HTML template
-```
-
-## 🛠️ Getting Started
-
-### Prerequisites
-- Node.js (v16 or higher)
-- npm or yarn
-- Backend running on `http://localhost:8080`
-
-### Installation
-
-1. **Navigate to frontend directory:**
-   ```bash
-   cd frontend
-   ```
-
-2. **Install dependencies:**
-   ```bash
-   npm install
-   ```
-
-3. **Start development server:**
-   ```bash
-   npm run dev
-   ```
-
-4. **Open your browser:**
-   - Frontend: `http://localhost:5173`
-   - Backend: `http://localhost:8080`
-
-## 🎯 Features
-
-### ✅ Implemented
-- **User Authentication**
-  - Login/Register forms
-  - JWT token management
-  - Protected routes
-  - User session persistence
-
-- **Navigation**
-  - Responsive navbar
-  - Dynamic menu based on auth status
-  - Client-side routing
-
-- **Pages**
-  - Homepage with hero section
-  - Products listing
-  - Shopping cart
-  - User forms
-
-- **UI/UX**
-  - Bootstrap 5 components
-  - Responsive design
-  - Loading states
-  - Error handling
-  - Hover effects
-
-### 🚧 Coming Soon
-- Product search and filtering
-- User profiles
-- Order history
-- Payment integration
-
-## 🔧 Available Scripts
-
-- `npm run dev` - Start development server
-- `npm run build` - Build for production
-- `npm run preview` - Preview production build
-- `npm run lint` - Run ESLint
-
-## 🌐 API Integration
-
-The frontend connects to your Spring Boot backend at `http://localhost:8080/api`:
-
-- **Authentication**: `/api/auth/*`
-- **Products**: `/api/products`
-- **Cart**: `/api/cart/*`
-- **Orders**: `/api/orders/*`
-
-## 🎨 Customization
-
-### Styling
-- Modify `src/App.css` for custom styles
-- Override Bootstrap classes
-- Add new CSS variables
-
-### Components
-- Extend existing components in `src/components/`
-- Create new page components in `src/pages/`
-- Add new contexts in `src/contexts/`
-
-### Routing
-- Add new routes in `src/App.jsx`
-- Create new page components
-- Update navigation as needed
-
-## 📱 Responsive Design
-
-- Mobile-first approach
-- Bootstrap grid system
-- Responsive navigation
-- Touch-friendly interactions
-
-## 🔒 Security Features
-
-- JWT token authentication
-- Protected routes
-- Secure API calls
-- Input validation
-- XSS protection
-
-## 🚀 Deployment
-
-### Build for Production
 ```bash
-npm run build
+cp .env.example .env     # adjust VITE_API_BASE_URL if needed
+npm install
+npm run dev              # http://localhost:5173
 ```
 
-### Deploy Options
-- **Netlify**: Drag and drop `dist/` folder
-- **Vercel**: Connect GitHub repository
-- **AWS S3**: Upload `dist/` contents
-- **Traditional hosting**: Upload `dist/` files
+## Scripts
 
-## 🐛 Troubleshooting
+| Script             | Purpose                           |
+| ------------------ | --------------------------------- |
+| `npm run dev`      | Start the Vite dev server         |
+| `npm run build`    | Production build to `dist/`       |
+| `npm run preview`  | Preview the production build      |
+| `npm run lint`     | ESLint                            |
+| `npm run format`   | Format with Prettier              |
 
-### Common Issues
+## Project Layout
 
-1. **Backend Connection Error**
-   - Ensure backend is running on port 8080
-   - Check CORS configuration
-   - Verify API endpoints
+```
+src/
+├── components/
+│   ├── common/        # Reusable UI (ErrorBoundary, LoadingSpinner, ErrorMessage)
+│   ├── layout/        # Layout + Navbar
+│   └── routing/       # ProtectedRoute, GuestRoute
+├── config/            # env.js (typed access to env vars)
+├── constants/         # ROUTES, STORAGE_KEYS
+├── contexts/          # AuthContext
+├── hooks/             # Reusable hooks (useAsync)
+├── pages/             # Route components
+├── services/          # API layer (apiClient + per-resource services)
+├── utils/             # Formatters, helpers
+├── App.jsx
+├── App.css
+└── main.jsx
+```
 
-2. **Build Errors**
-   - Clear `node_modules` and reinstall
-   - Check Node.js version compatibility
-   - Verify all dependencies are installed
+### Service layer
 
-3. **Routing Issues**
-   - Ensure React Router is properly configured
-   - Check for conflicting routes
-   - Verify navigation links
+All network calls go through `services/apiClient.js`, which:
 
-### Development Tips
+- Reads the base URL from `VITE_API_BASE_URL`
+- Adds the JWT `Authorization` header when `{ auth: true }` is passed
+- Normalizes errors into `ApiError` instances so components just read `error.message`
 
-- Use browser dev tools for debugging
-- Check console for error messages
-- Use React Developer Tools extension
-- Monitor network requests in dev tools
+Per-resource helpers (`authService`, `productService`, `cartService`) keep
+endpoint paths in one place and give components a typed-ish API surface.
 
-## 📚 Learning Resources
+## Environment Variables
 
-- [React Documentation](https://react.dev/)
-- [Vite Documentation](https://vitejs.dev/)
-- [Bootstrap Documentation](https://getbootstrap.com/)
-- [React Bootstrap Documentation](https://react-bootstrap.github.io/)
+| Variable             | Default                       | Description                             |
+| -------------------- | ----------------------------- | --------------------------------------- |
+| `VITE_API_BASE_URL`  | `http://localhost:8080/api`   | Base URL for backend API                |
+| `VITE_API_PROXY`     | _(unset)_                     | If set, dev server proxies `/api` there |
 
-## 🤝 Contributing
+## Docker
 
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Test thoroughly
-5. Submit a pull request
+```bash
+docker build -t storefront-frontend .
+docker run -p 5173:80 storefront-frontend
+```
 
-## 📄 License
-
-This project is part of the StoreFront ecommerce application.
-
----
-
-**Happy coding! 🎉**
+The Dockerfile uses a Node build stage followed by an nginx runtime stage that
+serves the built SPA with proper asset caching.

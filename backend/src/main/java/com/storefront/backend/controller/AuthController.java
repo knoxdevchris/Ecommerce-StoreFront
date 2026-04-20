@@ -1,177 +1,108 @@
 package com.storefront.backend.controller;
 
+import com.storefront.backend.dto.auth.ChangePasswordRequest;
+import com.storefront.backend.dto.auth.LoginRequest;
+import com.storefront.backend.dto.auth.LoginResponse;
+import com.storefront.backend.dto.auth.RegisterRequest;
+import com.storefront.backend.dto.common.ApiMessage;
+import com.storefront.backend.dto.user.UserResponse;
 import com.storefront.backend.entity.User;
+import com.storefront.backend.exception.BadRequestException;
+import com.storefront.backend.exception.ResourceNotFoundException;
 import com.storefront.backend.service.UserService;
 import com.storefront.backend.util.JwtUtil;
-import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.validation.Valid;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.validation.Valid;
-import java.util.HashMap;
 import java.util.Map;
-import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/auth")
-@CrossOrigin(origins = "*")
 public class AuthController {
 
-    @Autowired
-    private UserService userService;
+    private static final Logger log = LoggerFactory.getLogger(AuthController.class);
 
-    @Autowired
-    private PasswordEncoder passwordEncoder;
+    private final UserService userService;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtUtil jwtUtil;
 
-    @Autowired
-    private JwtUtil jwtUtil;
+    public AuthController(UserService userService, PasswordEncoder passwordEncoder, JwtUtil jwtUtil) {
+        this.userService = userService;
+        this.passwordEncoder = passwordEncoder;
+        this.jwtUtil = jwtUtil;
+    }
 
     @PostMapping("/register")
-    public ResponseEntity<?> register(@RequestBody User user, HttpServletRequest request) {
-        try {
-            // Debug: Log the received user object
-            System.out.println("=== REGISTRATION DEBUG ===");
-            System.out.println("Request URI: " + request.getRequestURI());
-            System.out.println("Content-Type: " + request.getContentType());
-            System.out.println("Received user object: " + user);
-            System.out.println("Username: " + user.getUsername());
-            System.out.println("Email: " + user.getEmail());
-            System.out.println("Password: " + user.getPassword());
-            System.out.println("Password is null: " + (user.getPassword() == null));
-            System.out.println("=========================");
-            
-            // Check if user already exists
-            if (userService.getUserByEmail(user.getEmail()).isPresent()) {
-                return ResponseEntity.badRequest().body("User with this email already exists");
-            }
-    
-            if (userService.getUserByUsername(user.getUsername()).isPresent()) {
-                return ResponseEntity.badRequest().body("Username already taken");
-            }
-    
-            // Hash password and save user
-            System.out.println("About to save user...");
-            User savedUser = userService.saveUser(user);
-            System.out.println("User saved successfully: " + savedUser.getId());
-            
-            // Create a JSON response
-            Map<String, Object> response = new HashMap<>();
-            response.put("success", true);
-            response.put("message", "User registered successfully!");
-            response.put("userId", savedUser.getId());
-            
-            System.out.println("Sending JSON response: " + response);
-            System.out.println("Response status: 201 CREATED");
-            
-            return ResponseEntity.status(HttpStatus.CREATED).body(response);
-        } catch (Exception e) {
-            System.out.println("ERROR during registration: " + e.getMessage());
-            e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body("Error creating user: " + e.getMessage());
+    public ResponseEntity<UserResponse> register(@Valid @RequestBody RegisterRequest request) {
+        if (userService.getUserByEmail(request.getEmail()).isPresent()) {
+            throw new BadRequestException("User with this email already exists");
         }
+        if (userService.getUserByUsername(request.getUsername()).isPresent()) {
+            throw new BadRequestException("Username already taken");
+        }
+
+        User user = new User(request.getUsername(), request.getEmail(), request.getPassword());
+        User saved = userService.saveUser(user);
+
+        log.info("Registered new user id={} username={}", saved.getId(), saved.getUsername());
+        return ResponseEntity.status(HttpStatus.CREATED).body(UserResponse.from(saved));
     }
 
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody Map<String, String> loginRequest) {
-        try {
-            String email = loginRequest.get("email");
-            String password = loginRequest.get("password");
-            
-            if (email == null || password == null) {
-                return ResponseEntity.badRequest().body("Email and password are required");
-            }
-            
-            Optional<User> userOpt = userService.getUserByEmail(email);
-            if (userOpt.isEmpty()) {
-                return ResponseEntity.badRequest().body("Invalid credentials");
-            }
-            
-            User user = userOpt.get();
-            
-            // Verify password
-            if (!passwordEncoder.matches(password, user.getPassword())) {
-                return ResponseEntity.badRequest().body("Invalid credentials");
-            }
-            
-            // Generate JWT token
-            String token = jwtUtil.generateToken(user.getUsername());
-            
-            // Create response
-            Map<String, Object> response = new HashMap<>();
-            response.put("success", true);
-            response.put("token", token);
-            response.put("user", user);
-            
-            return ResponseEntity.ok(response);
-            
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body("Error during login: " + e.getMessage());
+    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
+        User user = userService.getUserByEmail(request.getEmail())
+                .orElseThrow(() -> new BadRequestException("Invalid credentials"));
+
+        if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
+            throw new BadRequestException("Invalid credentials");
         }
+
+        String token = jwtUtil.generateToken(user.getUsername());
+        log.debug("Issued JWT for user id={}", user.getId());
+
+        return ResponseEntity.ok(new LoginResponse(token, UserResponse.from(user)));
     }
 
     @PostMapping("/change-password")
-    public ResponseEntity<?> changePassword(@RequestBody Map<String, String> request, @RequestHeader("Authorization") String authHeader) {
-        try {
-            if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-                return ResponseEntity.badRequest().body("Authorization header required");
-            }
-            
-            String token = authHeader.substring(7);
-            String username = jwtUtil.extractUsername(token);
-            
-            if (username == null) {
-                return ResponseEntity.badRequest().body("Invalid token");
-            }
-            
-            Optional<User> userOpt = userService.getUserByUsername(username);
-            if (userOpt.isEmpty()) {
-                return ResponseEntity.badRequest().body("User not found");
-            }
-            
-            User user = userOpt.get();
-            String currentPassword = request.get("currentPassword");
-            String newPassword = request.get("newPassword");
-            
-            if (currentPassword == null || newPassword == null) {
-                return ResponseEntity.badRequest().body("Current and new password are required");
-            }
-            
-            // Verify current password
-            if (!passwordEncoder.matches(currentPassword, user.getPassword())) {
-                return ResponseEntity.badRequest().body("Current password is incorrect");
-            }
-            
-            // Update password
-            user.setPassword(newPassword);
-            userService.saveUser(user);
-            
-            return ResponseEntity.ok("Password changed successfully");
-            
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body("Error changing password: " + e.getMessage());
+    public ResponseEntity<ApiMessage> changePassword(@Valid @RequestBody ChangePasswordRequest request) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !(auth.getPrincipal() instanceof UserDetails principal)) {
+            throw new BadRequestException("Authentication required");
         }
+
+        User user = userService.getUserByUsername(principal.getUsername())
+                .orElseThrow(() -> new ResourceNotFoundException("User", principal.getUsername()));
+
+        if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
+            throw new BadRequestException("Current password is incorrect");
+        }
+
+        user.setPassword(request.getNewPassword());
+        userService.saveUser(user);
+        return ResponseEntity.ok(ApiMessage.of("Password changed successfully"));
     }
 
     @GetMapping("/check-email")
-    public ResponseEntity<?> checkEmail(@RequestParam String email) {
-        boolean exists = userService.getUserByEmail(email).isPresent();
-        return ResponseEntity.ok(Map.of("exists", exists));
+    public ResponseEntity<Map<String, Boolean>> checkEmail(@RequestParam String email) {
+        return ResponseEntity.ok(Map.of("exists", userService.getUserByEmail(email).isPresent()));
     }
 
     @GetMapping("/check-username")
-    public ResponseEntity<?> checkUsername(@RequestParam String username) {
-        boolean exists = userService.getUserByUsername(username).isPresent();
-        return ResponseEntity.ok(Map.of("exists", exists));
+    public ResponseEntity<Map<String, Boolean>> checkUsername(@RequestParam String username) {
+        return ResponseEntity.ok(Map.of("exists", userService.getUserByUsername(username).isPresent()));
     }
 
-    @GetMapping("/test")
-    public ResponseEntity<String> test() {
-        return ResponseEntity.ok("Backend is running!");
+    @GetMapping("/health")
+    public ResponseEntity<ApiMessage> health() {
+        return ResponseEntity.ok(ApiMessage.of("Backend is running"));
     }
 }

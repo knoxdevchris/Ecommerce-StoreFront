@@ -1,87 +1,62 @@
-import React, { useState, useEffect } from 'react'
-import { Container, Row, Col, Card, Button, Alert, Spinner } from 'react-bootstrap'
+import React, { useEffect, useState } from 'react'
+import { Container, Row, Col, Card, Button, Alert } from 'react-bootstrap'
 import { useAuth } from '../contexts/AuthContext'
+import { productService } from '../services/productService'
+import { cartService } from '../services/cartService'
+import { formatPrice } from '../utils/format'
+import LoadingSpinner from '../components/common/LoadingSpinner'
+import ErrorMessage from '../components/common/ErrorMessage'
 
 const Products = () => {
   const [products, setProducts] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const { isAuthenticated, authToken, API_BASE_URL } = useAuth()
+  const [feedback, setFeedback] = useState(null)
+  const { isAuthenticated, currentUser } = useAuth()
 
   useEffect(() => {
-    loadProducts()
+    let cancelled = false
+    ;(async () => {
+      try {
+        const data = await productService.list()
+        if (!cancelled) setProducts(data ?? [])
+      } catch (err) {
+        if (!cancelled) setError(err.message || 'Failed to load products')
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
   }, [])
 
-  const loadProducts = async () => {
-    try {
-      const response = await fetch(`${API_BASE_URL}/products`)
-      if (response.ok) {
-        const data = await response.json()
-        setProducts(data)
-      } else {
-        setError('Failed to load products')
-      }
-    } catch (error) {
-      console.error('Error loading products:', error)
-      setError('Error loading products. Please try again.')
-    } finally {
-      setLoading(false)
-    }
-  }
-
   const addToCart = async (productId) => {
-    if (!isAuthenticated) {
-      alert('Please login to add items to cart')
+    if (!isAuthenticated || !currentUser?.id) {
+      setFeedback({ variant: 'warning', text: 'Please log in to add items to your cart.' })
       return
     }
-
     try {
-      const response = await fetch(`${API_BASE_URL}/cart`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${authToken}`
-        },
-        body: JSON.stringify({
-          userId: 1, // This should come from user context
-          productId: productId,
-          quantity: 1
-        })
-      })
-
-      if (response.ok) {
-        alert('Added to cart!')
-      } else {
-        alert('Failed to add to cart')
-      }
-    } catch (error) {
-      console.error('Error adding to cart:', error)
-      alert('Failed to add to cart')
+      await cartService.addItem(currentUser.id, productId, 1)
+      setFeedback({ variant: 'success', text: 'Added to cart!' })
+    } catch (err) {
+      setFeedback({ variant: 'danger', text: err.message || 'Failed to add to cart' })
     }
   }
 
-  if (loading) {
-    return (
-      <Container className="text-center">
-        <Spinner animation="border" role="status">
-          <span className="visually-hidden">Loading...</span>
-        </Spinner>
-      </Container>
-    )
-  }
-
-  if (error) {
-    return (
-      <Container>
-        <Alert variant="danger">{error}</Alert>
-      </Container>
-    )
-  }
+  if (loading) return <LoadingSpinner />
+  if (error) return <ErrorMessage message={error} />
 
   return (
     <Container>
       <h1 className="mb-4">Our Products</h1>
-      
+
+      {feedback && (
+        <Alert variant={feedback.variant} dismissible onClose={() => setFeedback(null)}>
+          {feedback.text}
+        </Alert>
+      )}
+
       {products.length === 0 ? (
         <Alert variant="info">
           No products available at the moment. Please check back later!
@@ -93,10 +68,13 @@ const Products = () => {
               <Card className="h-100">
                 <div className="bg-light text-center p-4" style={{ height: '200px' }}>
                   {product.imageUrl ? (
-                    <img 
-                      src={product.imageUrl} 
+                    <img
+                      src={product.imageUrl}
                       alt={product.name}
                       style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }}
+                      onError={(e) => {
+                        e.currentTarget.style.display = 'none'
+                      }}
                     />
                   ) : (
                     <div className="d-flex align-items-center justify-content-center h-100 text-muted">
@@ -109,15 +87,16 @@ const Products = () => {
                   <Card.Text>{product.description}</Card.Text>
                   <div className="mt-auto">
                     <div className="d-flex justify-content-between align-items-center mb-3">
-                      <span className="h5 text-primary mb-0">${product.price}</span>
+                      <span className="h5 text-primary mb-0">{formatPrice(product.price)}</span>
                       <small className="text-muted">Stock: {product.stockQuantity}</small>
                     </div>
-                    <Button 
-                      variant="primary" 
+                    <Button
+                      variant="primary"
                       onClick={() => addToCart(product.id)}
                       className="w-100"
+                      disabled={product.stockQuantity <= 0}
                     >
-                      Add to Cart
+                      {product.stockQuantity <= 0 ? 'Out of Stock' : 'Add to Cart'}
                     </Button>
                   </div>
                 </Card.Body>
